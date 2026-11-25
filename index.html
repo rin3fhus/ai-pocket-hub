@@ -1,0 +1,1245 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Pocket Hub</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --text-main: #f8fafc;
+            --text-sub: #94a3b8;
+            --accent: #3b82f6;
+            --accent-hover: #2563eb;
+            --danger: #ef4444;
+            --danger-hover: #dc2626;
+            --border: #334155;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background-color: var(--bg-color); color: var(--text-main); padding: 16px; display: flex; justify-content: center; padding-bottom: 70px; }
+        .container { width: 100%; max-width: 480px; }
+        h1 { font-size: 1.25rem; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+        p.subtitle { font-size: 0.85rem; color: var(--text-sub); margin-bottom: 16px; }
+
+        /* アカウント（Firebaseで端末どうし同期） */
+        .auth-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 16px; }
+        .auth-card .card-title { margin-bottom: 4px; }
+        .auth-card input[type="email"], .auth-card input[type="password"], .auth-card input[type="text"] { width: 100%; background: #0f172a; color: #f8fafc; border: 1px solid var(--border); border-radius: 6px; padding: 8px; font-size: 0.85rem; margin-bottom: 8px; }
+        .auth-sync-line { font-size: 0.75rem; color: var(--text-sub); margin-top: 4px; }
+        .ai-btn-wrap[draggable="true"] { cursor: grab; }
+        .ai-btn-wrap.drag-over .ai-btn { border-color: var(--accent); background: var(--border); }
+        .auth-card input:focus { outline: none; border-color: var(--accent); }
+        .auth-status { font-size: 0.8rem; color: var(--text-sub); margin-top: 8px; line-height: 1.5; white-space: pre-line; }
+        .auth-status.ok { color: #4ade80; }
+        .auth-status.err { color: #f87171; }
+
+        /* AIランチャー（3列表示・管理モードで追加/編集/削除） */
+        .ai-launchers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 10px; }
+        .ai-btn-wrap { position: relative; display: flex; }
+        .ai-btn { flex: 1; background: var(--card-bg); border: 1px solid var(--border); color: var(--text-main); padding: 12px 6px; border-radius: 10px; font-size: 0.85rem; text-align: center; text-decoration: none; font-weight: 600; transition: 0.2s; display: flex; align-items: center; justify-content: center; }
+        .ai-btn:hover { background: var(--border); border-color: var(--accent); }
+        .ai-btn-badge { position: absolute; top: -7px; width: 22px; height: 22px; border-radius: 50%; color: white; border: none; font-size: 0.7rem; cursor: pointer; line-height: 1; z-index: 2; padding: 0; }
+        .ai-btn-edit { left: -7px; background: var(--accent); }
+        .ai-btn-del { right: -7px; background: var(--danger); }
+        .launcher-tools { margin-bottom: 20px; }
+        .manage-btn { background: transparent; color: var(--text-sub); border: 1px solid var(--border); padding: 6px 12px; border-radius: 6px; font-size: 0.75rem; font-weight: 600; cursor: pointer; }
+
+        /* タブ */
+        .tabs { display: flex; background: var(--card-bg); padding: 4px; border-radius: 10px; margin-bottom: 16px; border: 1px solid var(--border); }
+        .tab-btn { flex: 1; background: transparent; border: none; color: var(--text-sub); padding: 8px; font-size: 0.8rem; font-weight: 600; border-radius: 6px; cursor: pointer; transition: 0.2s; text-align: center; }
+        .tab-btn.active { background: var(--accent); color: white; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        /* カード＆入力フォーム */
+        .card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+        .add-box { border: 1px dashed var(--accent); background: rgba(59, 130, 246, 0.05); }
+        .card-header { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
+        .card-title { font-size: 0.95rem; font-weight: 600; flex: 1; }
+        .card-text { font-size: 0.85rem; color: var(--text-sub); margin-bottom: 10px; line-height: 1.4; white-space: pre-wrap; }
+        .bookmark-url { font-size: 0.75rem; color: var(--accent); word-break: break-all; margin-bottom: 8px; }
+        .count-text { font-size: 0.8rem; color: var(--text-sub); margin-bottom: 8px; }
+
+        input[type="text"], textarea, select { width: 100%; background: #0f172a; color: #f8fafc; border: 1px solid var(--border); border-radius: 6px; padding: 8px; font-size: 0.85rem; margin-bottom: 8px; }
+        input[type="text"]:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); }
+
+        .btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+        button.action-btn { background: var(--accent); color: white; border: none; padding: 6px 12px; border-radius: 6px; font-size: 0.75rem; font-weight: 600; cursor: pointer; }
+        button.action-btn:hover { background: var(--accent-hover); }
+        a.action-btn-link { background: var(--accent); color: white; padding: 6px 12px; border-radius: 6px; font-size: 0.75rem; font-weight: 600; text-decoration: none; display: inline-block; }
+        button.sub-btn { background: transparent; color: var(--text-main); border: 1px solid var(--border); padding: 6px 10px; border-radius: 6px; font-size: 0.75rem; font-weight: 600; cursor: pointer; }
+        button.delete-btn { background: transparent; color: var(--danger); border: 1px solid var(--danger); padding: 6px 10px; border-radius: 6px; font-size: 0.75rem; font-weight: 600; cursor: pointer; margin-left: auto; }
+        button.delete-btn:hover { background: var(--danger); color: white; }
+
+        .multi-action { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #2563eb; color: white; padding: 12px 24px; border-radius: 30px; font-weight: bold; box-shadow: 0 4px 12px rgba(0,0,0,0.4); display: none; z-index: 100; border: none; cursor: pointer; font-size: 0.85rem; }
+
+        /* スマホ向け（狭い画面では押しやすく・読みやすく） */
+        @media (max-width: 600px) {
+            body { padding: 12px; padding-bottom: 70px; }
+            h1 { font-size: 1.15rem; }
+            button.action-btn, button.sub-btn, button.delete-btn, a.action-btn-link, .manage-btn, .tab-btn { min-height: 44px; padding: 10px 14px; font-size: 0.85rem; }
+            input[type="text"], input[type="email"], input[type="password"], textarea, select { font-size: 16px; padding: 10px; }
+            .auth-card input[type="email"], .auth-card input[type="password"], .auth-card input[type="text"] { font-size: 16px; }
+            .ai-btn { min-height: 48px; }
+            .ai-launchers { gap: 8px; }
+            .card { padding: 14px; margin-bottom: 14px; }
+            .auth-card { padding: 14px; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>🎒 AI Pocket Hub</h1>
+    <p class="subtitle">AIを行き来するあなたのバトンタッチポケット</p>
+
+    <!-- アカウント（Firebaseで端末どうし同期） -->
+    <div class="auth-card" id="auth-card">
+        <div class="card-title">👤 アカウント（端末どうしで同期）</div>
+        <div class="card-text">ログインすると、この端末のカード・しおり・バトンの指示・ランチャーの並びがクラウドに保存され、別の端末でも同じ内容が使えます。ログインしなくても、この端末だけでは今までどおり使えます。</div>
+        <input type="email" id="auth-email" placeholder="メールアドレス" autocomplete="email">
+        <input type="password" id="auth-password" placeholder="パスワード（6文字以上）" autocomplete="current-password">
+        <div class="btn-group" style="margin-bottom: 8px;">
+            <button class="sub-btn" type="button" onclick="togglePasswordVisibility(this)">パスワードを表示</button>
+        </div>
+        <div class="btn-group">
+            <button class="action-btn" id="login-btn">ログイン</button>
+            <button class="sub-btn" id="register-btn">新規登録</button>
+            <button class="sub-btn" id="logout-btn" style="display: none;">ログアウト</button>
+            <button class="sub-btn" id="sync-btn" style="display: none;">☁ 今すぐ同期</button>
+            <button class="sub-btn" id="reset-password-btn" type="button">パスワードを忘れたとき</button>
+            <button class="sub-btn" id="restore-backup-btn" type="button">同期前の控えから戻す</button>
+        </div>
+        <div class="auth-status" id="auth-status">ログインしていません。この端末のデータで使っています。</div>
+        <div class="auth-sync-line" id="last-sync-line"></div>
+        <div class="card-text" style="margin-top: 8px; margin-bottom: 0;">☁ 同期のしくみ：ログイン中は、カード・しおり・バトンの指示・ランチャーを変更すると、自動でクラウドに送られます。クラウドのデータは、ログインしたときと、使っている間（別の端末で変更があったとき）に読み込まれます。「今すぐ同期」は、送る・読み込むの両方をその場で行います。</div>
+    </div>
+
+    <!-- AIランチャー（JSで描画） -->
+    <input type="text" id="launcher-search" placeholder="🔍 ランチャーを検索（名前）" oninput="renderLaunchers()">
+    <div class="ai-launchers" id="launcher-grid"></div>
+    <div class="launcher-tools">
+        <button class="manage-btn" id="launcher-manage-btn" onclick="toggleLauncherManage()">⚙️ ランチャーを管理</button>
+        <div class="card-text" id="launcher-drag-hint" style="display: none; margin-top: 8px; margin-bottom: 0;">管理モードでは、ボタンをドラッグすると並び替えできるよ。✎ で名前とURLを直せて、✕ で消せるよ。</div>
+        <div class="card add-box" id="launcher-add-box" style="display: none; margin-top: 10px;">
+            <div class="card-title" style="margin-bottom: 8px;">➕ AIを追加</div>
+            <input type="text" id="new-launcher-name" placeholder="名前（例：DeepSeek）">
+            <input type="text" id="new-launcher-url" placeholder="URL（例：https://chat.deepseek.com）">
+            <div class="btn-group">
+                <button class="action-btn" onclick="addLauncher()">追加する</button>
+                <button class="sub-btn" onclick="resetLaunchers()">最初の並びに戻す</button>
+            </div>
+            <div class="card-text" style="margin-top: 8px; margin-bottom: 0;">管理モードでは、ドラッグで並び替え、各ボタンの ✎ で名前とURLを直せて、✕ で消せるよ。</div>
+        </div>
+    </div>
+
+    <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab(0)">前提カード</button>
+        <button class="tab-btn" onclick="switchTab(1)">バトンパス</button>
+        <button class="tab-btn" onclick="switchTab(2)">スレッドしおり</button>
+    </div>
+
+    <!-- Tab 1: 前提カード -->
+    <div class="tab-content active" id="tab-0">
+        <input type="text" id="card-search" placeholder="🔍 カードを検索（タイトル・指示文）" oninput="renderCards()">
+        <!-- 新規追加フォーム -->
+        <div class="card add-box">
+            <div class="card-title" style="margin-bottom: 8px;">➕ 新しい指示を追加・保存</div>
+            <input type="text" id="new-card-title" placeholder="タイトル（例：SNS投稿用の文章作成）">
+            <textarea id="new-card-prompt" rows="3" placeholder="AIへの指示文を入力（例：以下のテーマで、X向けの140文字以内の投稿案を3つ作って...）"></textarea>
+            <button class="action-btn" style="width: 100%; padding: 8px;" onclick="addCustomCard()">この指示を保存する</button>
+        </div>
+
+        <div class="count-text" id="card-count"></div>
+        <!-- カード一覧が表示される場所 -->
+        <div id="card-list"></div>
+
+        <!-- データのバックアップ -->
+        <div class="card">
+            <div class="card-title">💾 データのバックアップ</div>
+            <div class="card-text">自分で作ったカード・しおり・バトンの指示・ランチャーの並びを、ファイルに書き出して保存できます。ブラウザのデータを消す前に書き出しておくと安心です。</div>
+            <div class="btn-group">
+                <button class="action-btn" onclick="exportData()">書き出す</button>
+                <button class="sub-btn" onclick="document.getElementById('import-file').click()">読み込む</button>
+                <input type="file" id="import-file" accept=".json,application/json" style="display: none;" onchange="importData(event)">
+            </div>
+        </div>
+    </div>
+
+    <!-- Tab 2: バトンパス -->
+    <div class="tab-content" id="tab-1">
+        <input type="text" id="baton-search" placeholder="🔍 バトンの指示を検索（言葉）" oninput="renderBatonTemplates()">
+        <div class="card">
+            <div class="card-title">AtoB バトンパスメーカー</div>
+            <div class="card-text">前のAIの回答を次のAIに引き継ぐための指示を作成します。渡すときの指示は下から選べます。</div>
+            <select id="baton-template" onchange="updateBatonDeleteBtn()"></select>
+            <textarea id="baton-input" placeholder="ここに前のAIの回答やメモを貼り付け..." style="height:100px;"></textarea>
+            <div class="btn-group">
+                <button class="action-btn" onclick="copyBaton()">選んだ指示と合体してコピー</button>
+                <button class="delete-btn" id="baton-del-btn" style="display: none;" onclick="deleteSelectedBatonTemplate()">この指示を削除</button>
+            </div>
+        </div>
+        <div class="card add-box">
+            <div class="card-title" style="margin-bottom: 8px;">➕ バトンの指示を追加</div>
+            <input type="text" id="new-baton-template" placeholder="例：以下の内容を英語に翻訳してください。">
+            <button class="action-btn" style="width: 100%; padding: 8px;" onclick="addBatonTemplate()">この指示を追加する</button>
+        </div>
+    </div>
+
+    <!-- Tab 3: スレッドしおり -->
+    <div class="tab-content" id="tab-2">
+        <div class="card">
+            <div class="card-title">💡 使い方</div>
+            <div class="card-text">AIごとのチャットURLと、どこまで進んだかをメモしておく場所です。</div>
+        </div>
+        <div class="card add-box">
+            <div class="card-title" style="margin-bottom: 8px;">➕ 新しいしおりを追加</div>
+            <input type="text" id="new-bookmark-ai" placeholder="AIの名前（例：ChatGPT）">
+            <input type="text" id="new-bookmark-url" placeholder="チャットのURL">
+            <textarea id="new-bookmark-memo" rows="2" placeholder="どこまで進んだか（例：レポート1の途中まで）"></textarea>
+            <button class="action-btn" style="width: 100%; padding: 8px;" onclick="addBookmark()">このしおりを保存する</button>
+        </div>
+        <input type="text" id="bookmark-search" placeholder="🔍 しおりを検索（AIの名前・URL・メモ）" oninput="renderBookmarks()">
+        <div class="count-text" id="bookmark-count"></div>
+        <div id="bookmark-list"></div>
+    </div>
+</div>
+
+<button id="multi-btn" class="multi-action" onclick="copySelected()">選択した項目をまとめてコピー (0)</button>
+
+<script>
+    // ===== 保存先のキー =====
+    const CARDS_KEY = 'ai_pocket_custom_cards';
+    const BOOKMARKS_KEY = 'ai_pocket_bookmarks';
+    const BATON_KEY = 'ai_pocket_baton_templates';
+    const LAUNCHERS_KEY = 'ai_pocket_launchers';
+
+    function loadJSON(key, fallback) {
+        try {
+            const saved = localStorage.getItem(key);
+            const parsed = saved ? JSON.parse(saved) : null;
+            return Array.isArray(parsed) ? parsed : fallback;
+        } catch (e) {
+            return fallback;
+        }
+    }
+    // この端末でデータが変わった時刻（クラウドとどちらが新しいか比べるため）
+    const LOCAL_UPDATED_KEY = 'ai_pocket_local_updated_at';
+    const DATA_KEYS = ['ai_pocket_custom_cards', 'ai_pocket_bookmarks', 'ai_pocket_baton_templates', 'ai_pocket_launchers'];
+    function saveJSON(key, value) {
+        localStorage.setItem(key, JSON.stringify(value));
+        if (DATA_KEYS.indexOf(key) !== -1) {
+            try { localStorage.setItem(LOCAL_UPDATED_KEY, String(Date.now())); } catch (e) {}
+        }
+        // ログイン中はクラウドにもあとで送る（Firebaseの仕組みが読み込まれていれば）
+        if (window.__scheduleCloudSync) window.__scheduleCloudSync();
+    }
+    function escapeHTML(str) {
+        return String(str).replace(/[&<>'"]/g, tag => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+        }[tag]));
+    }
+
+    // ===== AIランチャー =====
+    const defaultLaunchers = [
+        { name: 'Gemini', url: 'https://gemini.google.com' },
+        { name: 'ChatGPT', url: 'https://chatgpt.com' },
+        { name: 'Claude', url: 'https://claude.ai' },
+        { name: 'Perplexity', url: 'https://www.perplexity.ai' },
+        { name: 'Copilot', url: 'https://copilot.microsoft.com' },
+        { name: 'NotebookLM', url: 'https://notebooklm.google.com' },
+        { name: 'Grok', url: 'https://grok.com' },
+        { name: 'Genspark', url: 'https://www.genspark.ai' },
+        { name: 'Dola', url: 'https://dola.ai' },
+        { name: 'Manus', url: 'https://manus.im' },
+        { name: 'ピクル', url: 'https://pickle.com/ko' },
+        { name: 'Muse', url: 'https://www.muse.im' }
+    ];
+    let launcherManageMode = false;
+
+    function loadLaunchers() {
+        const saved = loadJSON(LAUNCHERS_KEY, null);
+        return saved && saved.length ? saved : [...defaultLaunchers];
+    }
+
+    function renderLaunchers() {
+        const grid = document.getElementById('launcher-grid');
+        const launchers = loadLaunchers();
+        const searchEl = document.getElementById('launcher-search');
+        const keyword = searchEl ? searchEl.value.trim().toLowerCase() : '';
+        grid.innerHTML = '';
+        launchers.forEach((item, index) => {
+            if (keyword && item.name.toLowerCase().indexOf(keyword) === -1) return;
+            const wrap = document.createElement('div');
+            wrap.className = 'ai-btn-wrap';
+            const a = document.createElement('a');
+            a.href = item.url;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.className = 'ai-btn';
+            a.textContent = item.name;
+            if (launcherManageMode) {
+                a.addEventListener('click', e => e.preventDefault());
+                a.draggable = false;
+                // 管理モードではドラッグで並び替え
+                wrap.draggable = true;
+                wrap.addEventListener('dragstart', e => {
+                    e.dataTransfer.setData('text/plain', String(index));
+                    e.dataTransfer.effectAllowed = 'move';
+                });
+                wrap.addEventListener('dragover', e => {
+                    e.preventDefault();
+                    wrap.classList.add('drag-over');
+                });
+                wrap.addEventListener('dragleave', () => wrap.classList.remove('drag-over'));
+                wrap.addEventListener('drop', e => {
+                    e.preventDefault();
+                    wrap.classList.remove('drag-over');
+                    const from = parseInt(e.dataTransfer.getData('text/plain'), 10);
+                    if (isNaN(from) || from === index) return;
+                    const list = loadLaunchers();
+                    if (from < 0 || from >= list.length || index >= list.length) return;
+                    const moved = list.splice(from, 1)[0];
+                    list.splice(index, 0, moved);
+                    saveJSON(LAUNCHERS_KEY, list);
+                    renderLaunchers();
+                });
+            }
+            wrap.appendChild(a);
+            if (launcherManageMode) {
+                const editBtn = document.createElement('button');
+                editBtn.className = 'ai-btn-badge ai-btn-edit';
+                editBtn.textContent = '✎';
+                editBtn.title = '名前とURLを編集';
+                editBtn.onclick = () => editLauncher(index);
+                const delBtn = document.createElement('button');
+                delBtn.className = 'ai-btn-badge ai-btn-del';
+                delBtn.textContent = '✕';
+                delBtn.title = '削除';
+                delBtn.onclick = () => deleteLauncher(index);
+                wrap.appendChild(editBtn);
+                wrap.appendChild(delBtn);
+            }
+            grid.appendChild(wrap);
+        });
+        if (keyword && grid.children.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'card-text';
+            empty.textContent = '見つからなかったよ。別の言葉で探してみてね。';
+            grid.appendChild(empty);
+        }
+        document.getElementById('launcher-add-box').style.display = launcherManageMode ? 'block' : 'none';
+        document.getElementById('launcher-manage-btn').textContent = launcherManageMode ? '✅ 管理を終わる' : '⚙️ ランチャーを管理';
+        const hint = document.getElementById('launcher-drag-hint');
+        if (hint) hint.style.display = launcherManageMode ? 'block' : 'none';
+    }
+
+    function toggleLauncherManage() {
+        launcherManageMode = !launcherManageMode;
+        renderLaunchers();
+    }
+
+    function normalizeUrl(url) {
+        const trimmed = url.trim();
+        if (trimmed && !/^https?:\/\//i.test(trimmed)) return 'https://' + trimmed;
+        return trimmed;
+    }
+
+    function addLauncher() {
+        const nameInput = document.getElementById('new-launcher-name');
+        const urlInput = document.getElementById('new-launcher-url');
+        const name = nameInput.value.trim();
+        const url = normalizeUrl(urlInput.value);
+        if (!name || !url) {
+            alert('名前とURLの両方を入力してください！');
+            return;
+        }
+        const launchers = loadLaunchers();
+        launchers.push({ name: name, url: url });
+        saveJSON(LAUNCHERS_KEY, launchers);
+        nameInput.value = '';
+        urlInput.value = '';
+        renderLaunchers();
+    }
+
+    function editLauncher(index) {
+        const launchers = loadLaunchers();
+        const item = launchers[index];
+        if (!item) return;
+        const name = prompt('名前', item.name);
+        if (name === null) return;
+        const url = prompt('URL', item.url);
+        if (url === null) return;
+        if (!name.trim() || !url.trim()) {
+            alert('名前とURLは空にできません。');
+            return;
+        }
+        launchers[index] = { name: name.trim(), url: normalizeUrl(url) };
+        saveJSON(LAUNCHERS_KEY, launchers);
+        renderLaunchers();
+    }
+
+    function deleteLauncher(index) {
+        const launchers = loadLaunchers();
+        const item = launchers[index];
+        if (!item) return;
+        if (!confirm('「' + item.name + '」のボタンを削除してもよろしいですか？')) return;
+        launchers.splice(index, 1);
+        saveJSON(LAUNCHERS_KEY, launchers);
+        renderLaunchers();
+    }
+
+    function resetLaunchers() {
+        if (!confirm('ランチャーを最初の並びに戻してもよろしいですか？（追加したボタンは消えます）')) return;
+        saveJSON(LAUNCHERS_KEY, [...defaultLaunchers]);
+        renderLaunchers();
+    }
+
+    // ===== 前提カード =====
+    const defaultCards = [
+        {
+            id: 'default-1',
+            title: '① 基本ペルソナ（専門家）',
+            prompt: 'あなたは優秀なエンジニア兼コンサルタントです。専門的かつ分かりやすく、箇条書きで回答してください。',
+            isDefault: true
+        },
+        {
+            id: 'default-2',
+            title: '② 初心者向け補足ルール',
+            prompt: '私のプログラミングスキルは初心者です。専門用語を使う場合は必ず簡単な補足を入れてください。',
+            isDefault: true
+        },
+        {
+            id: 'default-3',
+            title: '③ 小学生向けに超やさしく解説',
+            prompt: '小学生でもわかるように、専門用語を使わず日常の例え話を交えて超やさしく説明してください。',
+            isDefault: true
+        }
+    ];
+    let editingCardId = null;
+
+    function loadCustomCards() {
+        return loadJSON(CARDS_KEY, []);
+    }
+    function loadCards() {
+        return [...loadCustomCards(), ...defaultCards];
+    }
+
+    function renderCards() {
+        const cardList = document.getElementById('card-list');
+        const searchEl = document.getElementById('card-search');
+        const keyword = searchEl ? searchEl.value.trim().toLowerCase() : '';
+        const allCards = loadCards();
+        const cards = keyword
+            ? allCards.filter(c => (c.title + '\n' + c.prompt).toLowerCase().includes(keyword))
+            : allCards;
+        document.getElementById('card-count').textContent = keyword
+            ? cards.length + '件 / 全' + allCards.length + '件'
+            : '全' + allCards.length + '件';
+        cardList.innerHTML = '';
+
+        if (cards.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'card';
+            empty.innerHTML = '<div class="card-text" style="margin-bottom: 0;">見つからなかったよ。別の言葉で探してみてね。</div>';
+            cardList.appendChild(empty);
+            updateMultiBtn();
+            return;
+        }
+
+        cards.forEach(card => {
+            const cardEl = document.createElement('div');
+            cardEl.className = 'card';
+
+            if (!card.isDefault && editingCardId === card.id) {
+                cardEl.innerHTML = `
+                    <div class="card-header"><div class="card-title">✏️ カードを編集</div></div>
+                    <input type="text" id="edit-card-title" value="${escapeHTML(card.title)}">
+                    <textarea id="edit-card-prompt" rows="4">${escapeHTML(card.prompt)}</textarea>
+                    <div class="btn-group">
+                        <button class="action-btn">保存する</button>
+                        <button class="sub-btn">キャンセル</button>
+                    </div>
+                `;
+                const btns = cardEl.querySelectorAll('.btn-group button');
+                btns[0].onclick = () => saveEditCard(card.id);
+                btns[1].onclick = () => { editingCardId = null; renderCards(); };
+                cardList.appendChild(cardEl);
+                return;
+            }
+
+            cardEl.innerHTML = `
+                <div class="card-header">
+                    <input type="checkbox" class="preset-chk" onchange="updateMultiBtn()">
+                    <div class="card-title">${escapeHTML(card.title)}</div>
+                </div>
+                <div class="card-text">${escapeHTML(card.prompt)}</div>
+                <div class="btn-group">
+                    <button class="action-btn">コピーする</button>
+                    ${!card.isDefault ? `<button class="sub-btn edit-btn">編集</button>` : `<button class="sub-btn dup-btn">複製</button>`}
+                    ${!card.isDefault ? `<button class="delete-btn">削除</button>` : ''}
+                </div>
+            `;
+
+            cardEl.querySelector('.preset-chk').dataset.prompt = card.prompt;
+            cardEl.querySelector('.action-btn').onclick = () => copyText(card.prompt);
+            if (!card.isDefault) {
+                cardEl.querySelector('.edit-btn').onclick = () => { editingCardId = card.id; renderCards(); };
+                cardEl.querySelector('.delete-btn').onclick = () => deleteCustomCard(card.id);
+            } else {
+                cardEl.querySelector('.dup-btn').onclick = () => duplicateCard(card.id);
+            }
+
+            cardList.appendChild(cardEl);
+        });
+        updateMultiBtn();
+    }
+
+    function addCustomCard() {
+        const titleInput = document.getElementById('new-card-title');
+        const promptInput = document.getElementById('new-card-prompt');
+        const title = titleInput.value.trim();
+        const prompt = promptInput.value.trim();
+
+        if (!title || !prompt) {
+            alert('タイトルとAIへの指示文の両方を入力してください！');
+            return;
+        }
+
+        const customCards = loadCustomCards();
+        customCards.unshift({
+            id: 'custom-' + Date.now(),
+            title: title,
+            prompt: prompt,
+            isDefault: false
+        });
+        saveJSON(CARDS_KEY, customCards);
+
+        titleInput.value = '';
+        promptInput.value = '';
+        renderCards();
+        alert('新しい指示カードを保存しました！');
+    }
+
+    function saveEditCard(id) {
+        const title = document.getElementById('edit-card-title').value.trim();
+        const prompt = document.getElementById('edit-card-prompt').value.trim();
+        if (!title || !prompt) {
+            alert('タイトルとAIへの指示文の両方を入力してください！');
+            return;
+        }
+        const customCards = loadCustomCards();
+        const target = customCards.find(c => c.id === id);
+        if (target) {
+            target.title = title;
+            target.prompt = prompt;
+            saveJSON(CARDS_KEY, customCards);
+        }
+        editingCardId = null;
+        renderCards();
+    }
+
+    function duplicateCard(id) {
+        const source = defaultCards.find(c => c.id === id);
+        if (!source) return;
+        const customCards = loadCustomCards();
+        customCards.unshift({
+            id: 'custom-' + Date.now(),
+            title: source.title,
+            prompt: source.prompt,
+            isDefault: false
+        });
+        saveJSON(CARDS_KEY, customCards);
+        renderCards();
+        alert('コピーを保存しました！「編集」ボタンで直せるよ。');
+    }
+
+    function deleteCustomCard(id) {
+        if (!confirm('この指示カードを削除してもよろしいですか？')) return;
+        const customCards = loadCustomCards().filter(c => c.id !== id);
+        saveJSON(CARDS_KEY, customCards);
+        if (editingCardId === id) editingCardId = null;
+        renderCards();
+    }
+
+    // ===== バトンパス =====
+    const BATON_DEFAULTS = [
+        '以下の内容について、別の視点から批判的なレビューや改善点を挙げてください。',
+        '以下の内容を、要点だけに短く要約してください。',
+        '以下の内容の続きを、同じ雰囲気で書いてください。',
+        '以下の内容を、小学生でもわかるようにやさしく言い換えてください。',
+        '以下の内容に、間違いや矛盾がないかチェックしてください。',
+        '以下の内容をもとに、次にやるべきことを箇条書きで提案してください。'
+    ];
+
+    function loadBatonTemplates() {
+        return loadJSON(BATON_KEY, []);
+    }
+
+    function renderBatonTemplates(keepValue) {
+        const select = document.getElementById('baton-template');
+        const current = keepValue !== undefined ? keepValue : select.value;
+        const searchEl = document.getElementById('baton-search');
+        const keyword = searchEl ? searchEl.value.trim().toLowerCase() : '';
+        select.innerHTML = '';
+        BATON_DEFAULTS.forEach((text, i) => {
+            if (keyword && text.toLowerCase().indexOf(keyword) === -1) return;
+            const option = document.createElement('option');
+            option.value = 'd' + i;
+            option.textContent = text;
+            select.appendChild(option);
+        });
+        loadBatonTemplates().forEach(t => {
+            if (keyword && t.text.toLowerCase().indexOf(keyword) === -1) return;
+            const option = document.createElement('option');
+            option.value = t.id;
+            option.textContent = t.text;
+            select.appendChild(option);
+        });
+        if (keyword && select.options.length === 0) {
+            const option = document.createElement('option');
+            option.value = '';
+            option.textContent = '見つからなかったよ。別の言葉で探してみてね。';
+            select.appendChild(option);
+        }
+        if (current && [...select.options].some(o => o.value === current)) {
+            select.value = current;
+        }
+        updateBatonDeleteBtn();
+    }
+
+    function getSelectedBatonText() {
+        const value = document.getElementById('baton-template').value;
+        if (value.startsWith('d')) {
+            return BATON_DEFAULTS[parseInt(value.slice(1), 10)] || '';
+        }
+        const found = loadBatonTemplates().find(t => t.id === value);
+        return found ? found.text : '';
+    }
+
+    function updateBatonDeleteBtn() {
+        const select = document.getElementById('baton-template');
+        const btn = document.getElementById('baton-del-btn');
+        btn.style.display = (select.value && !select.value.startsWith('d')) ? 'inline-block' : 'none';
+    }
+
+    function addBatonTemplate() {
+        const input = document.getElementById('new-baton-template');
+        const text = input.value.trim();
+        if (!text) {
+            alert('指示文を入力してください！');
+            return;
+        }
+        const templates = loadBatonTemplates();
+        const newTemplate = { id: 'baton-' + Date.now(), text: text };
+        templates.push(newTemplate);
+        saveJSON(BATON_KEY, templates);
+        input.value = '';
+        renderBatonTemplates(newTemplate.id);
+        alert('バトンの指示を追加しました！');
+    }
+
+    function deleteSelectedBatonTemplate() {
+        const select = document.getElementById('baton-template');
+        const value = select.value;
+        if (!value || value.startsWith('d')) return;
+        if (!confirm('この指示を削除してもよろしいですか？')) return;
+        saveJSON(BATON_KEY, loadBatonTemplates().filter(t => t.id !== value));
+        renderBatonTemplates();
+    }
+
+    function copyBaton() {
+        const val = document.getElementById('baton-input').value;
+        if (!val.trim()) {
+            alert('前のAIの回答やメモを貼り付けてください！');
+            return;
+        }
+        const text = getSelectedBatonText() + '\n\n' + val;
+        copyText(text, 'バトンパス用の文章をコピーしました！');
+    }
+
+    // ===== スレッドしおり =====
+    let editingBookmarkId = null;
+
+    function loadBookmarks() {
+        return loadJSON(BOOKMARKS_KEY, []);
+    }
+
+    function addBookmark() {
+        const aiInput = document.getElementById('new-bookmark-ai');
+        const urlInput = document.getElementById('new-bookmark-url');
+        const memoInput = document.getElementById('new-bookmark-memo');
+        const ai = aiInput.value.trim();
+        const url = normalizeUrl(urlInput.value);
+        const memo = memoInput.value.trim();
+        if (!ai || !url) {
+            alert('AIの名前とチャットのURLを入力してください！');
+            return;
+        }
+        const bookmarks = loadBookmarks();
+        bookmarks.unshift({ id: 'bm-' + Date.now(), ai: ai, url: url, memo: memo });
+        saveJSON(BOOKMARKS_KEY, bookmarks);
+        aiInput.value = '';
+        urlInput.value = '';
+        memoInput.value = '';
+        renderBookmarks();
+        alert('しおりを保存しました！');
+    }
+
+    function renderBookmarks() {
+        const list = document.getElementById('bookmark-list');
+        const allBookmarks = loadBookmarks();
+        const searchEl = document.getElementById('bookmark-search');
+        const keyword = searchEl ? searchEl.value.trim().toLowerCase() : '';
+        const bookmarks = keyword
+            ? allBookmarks.filter(bm => (bm.ai + '\n' + bm.url + '\n' + (bm.memo || '')).toLowerCase().includes(keyword))
+            : allBookmarks;
+        const countEl = document.getElementById('bookmark-count');
+        if (countEl) {
+            countEl.textContent = keyword
+                ? bookmarks.length + '件 / 全' + allBookmarks.length + '件'
+                : (allBookmarks.length ? '全' + allBookmarks.length + '件' : '');
+        }
+        list.innerHTML = '';
+
+        if (bookmarks.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'card';
+            empty.innerHTML = keyword
+                ? '<div class="card-text" style="margin-bottom: 0;">見つからなかったよ。別の言葉で探してみてね。</div>'
+                : '<div class="card-text" style="margin-bottom: 0;">まだしおりがないよ。上のフォームから追加してね。</div>';
+            list.appendChild(empty);
+            return;
+        }
+
+        bookmarks.forEach(bm => {
+            const cardEl = document.createElement('div');
+            cardEl.className = 'card';
+
+            if (editingBookmarkId === bm.id) {
+                cardEl.innerHTML = `
+                    <div class="card-header"><div class="card-title">✏️ しおりを編集</div></div>
+                    <input type="text" id="edit-bm-ai" value="${escapeHTML(bm.ai)}">
+                    <input type="text" id="edit-bm-url" value="${escapeHTML(bm.url)}">
+                    <textarea id="edit-bm-memo" rows="2">${escapeHTML(bm.memo || '')}</textarea>
+                    <div class="btn-group">
+                        <button class="action-btn">保存する</button>
+                        <button class="sub-btn">キャンセル</button>
+                    </div>
+                `;
+                const btns = cardEl.querySelectorAll('.btn-group button');
+                btns[0].onclick = () => saveEditBookmark(bm.id);
+                btns[1].onclick = () => { editingBookmarkId = null; renderBookmarks(); };
+                list.appendChild(cardEl);
+                return;
+            }
+
+            cardEl.innerHTML = `
+                <div class="card-header"><div class="card-title">${escapeHTML(bm.ai)}</div></div>
+                <div class="bookmark-url">${escapeHTML(bm.url)}</div>
+                ${bm.memo ? `<div class="card-text">${escapeHTML(bm.memo)}</div>` : ''}
+                <div class="btn-group">
+                    <a class="action-btn-link" href="${escapeHTML(bm.url)}" target="_blank" rel="noopener noreferrer">開く</a>
+                    <button class="sub-btn edit-btn">編集</button>
+                    <button class="delete-btn">削除</button>
+                </div>
+            `;
+            cardEl.querySelector('.edit-btn').onclick = () => { editingBookmarkId = bm.id; renderBookmarks(); };
+            cardEl.querySelector('.delete-btn').onclick = () => deleteBookmark(bm.id);
+            list.appendChild(cardEl);
+        });
+    }
+
+    function saveEditBookmark(id) {
+        const ai = document.getElementById('edit-bm-ai').value.trim();
+        const url = normalizeUrl(document.getElementById('edit-bm-url').value);
+        const memo = document.getElementById('edit-bm-memo').value.trim();
+        if (!ai || !url) {
+            alert('AIの名前とチャットのURLを入力してください！');
+            return;
+        }
+        const bookmarks = loadBookmarks();
+        const target = bookmarks.find(b => b.id === id);
+        if (target) {
+            target.ai = ai;
+            target.url = url;
+            target.memo = memo;
+            saveJSON(BOOKMARKS_KEY, bookmarks);
+        }
+        editingBookmarkId = null;
+        renderBookmarks();
+    }
+
+    function deleteBookmark(id) {
+        if (!confirm('このしおりを削除してもよろしいですか？')) return;
+        saveJSON(BOOKMARKS_KEY, loadBookmarks().filter(b => b.id !== id));
+        if (editingBookmarkId === id) editingBookmarkId = null;
+        renderBookmarks();
+    }
+
+    // ===== データのバックアップ =====
+    function exportData() {
+        const data = {
+            app: 'AI Pocket Hub',
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            customCards: loadCustomCards(),
+            bookmarks: loadBookmarks(),
+            batonTemplates: loadBatonTemplates(),
+            launchers: loadLaunchers()
+        };
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        const now = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        a.download = 'ai-pocket-hub-backup-' + now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + '.json';
+        a.click();
+        URL.revokeObjectURL(url);
+    }
+
+    function importData(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+            try {
+                const data = JSON.parse(reader.result);
+                if (!data || typeof data !== 'object') throw new Error('invalid');
+                const countOf = v => Array.isArray(v) ? v.length : 0;
+                const countsText = 'カード' + countOf(data.customCards) + '件・しおり' + countOf(data.bookmarks) + '件・バトンの指示' + countOf(data.batonTemplates) + '件・ランチャー' + countOf(data.launchers) + '件';
+                if (!confirm('今のデータ（カード・しおり・バトンの指示・ランチャー）を、読み込んだファイルの内容で置き換えます。\n読み込む内容：' + countsText + '\nよろしいですか？')) return;
+                if (Array.isArray(data.customCards)) saveJSON(CARDS_KEY, data.customCards);
+                if (Array.isArray(data.bookmarks)) saveJSON(BOOKMARKS_KEY, data.bookmarks);
+                if (Array.isArray(data.batonTemplates)) saveJSON(BATON_KEY, data.batonTemplates);
+                if (Array.isArray(data.launchers)) saveJSON(LAUNCHERS_KEY, data.launchers);
+                editingCardId = null;
+                editingBookmarkId = null;
+                renderLaunchers();
+                renderCards();
+                renderBatonTemplates();
+                renderBookmarks();
+                alert('読み込みました！');
+            } catch (e) {
+                alert('読み込めませんでした。バックアップのファイルか確認してください。');
+            }
+            event.target.value = '';
+        };
+        reader.readAsText(file);
+    }
+
+    // ===== 共通 =====
+    function switchTab(index) {
+        document.querySelectorAll('.tab-btn').forEach((btn, i) => btn.classList.toggle('active', i === index));
+        document.querySelectorAll('.tab-content').forEach((content, i) => content.classList.toggle('active', i === index));
+    }
+
+    async function copyTextToClipboard(text) {
+        if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(text);
+            return;
+        }
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        try {
+            if (!document.execCommand('copy')) throw new Error('copy failed');
+        } finally {
+            document.body.removeChild(ta);
+        }
+    }
+
+    async function copyText(text, message) {
+        try {
+            await copyTextToClipboard(text);
+            alert(message || 'コピーしました！');
+        } catch (e) {
+            alert('コピーできませんでした。文字を選んで手でコピーしてね。');
+        }
+    }
+
+    function updateMultiBtn() {
+        const checkedBoxes = document.querySelectorAll('.preset-chk:checked');
+        const multiBtn = document.getElementById('multi-btn');
+        if (checkedBoxes.length > 0) {
+            multiBtn.style.display = 'block';
+            multiBtn.innerText = `選択した項目をまとめてコピー (${checkedBoxes.length})`;
+        } else {
+            multiBtn.style.display = 'none';
+        }
+    }
+
+    async function copySelected() {
+        let combined = "";
+        document.querySelectorAll('.preset-chk:checked').forEach(chk => {
+            combined += chk.dataset.prompt + "\n\n";
+        });
+        try {
+            await copyTextToClipboard(combined.trim());
+            alert('選択した項目をまとめてコピーしました！');
+        } catch (e) {
+            alert('コピーできませんでした。文字を選んで手でコピーしてね。');
+        }
+    }
+
+    // ===== パスワードの表示／隠す =====
+    function togglePasswordVisibility(btn) {
+        const input = document.getElementById('auth-password');
+        if (!input) return;
+        if (input.type === 'password') {
+            input.type = 'text';
+            btn.textContent = 'パスワードを隠す';
+        } else {
+            input.type = 'password';
+            btn.textContent = 'パスワードを表示';
+        }
+    }
+
+    // ===== 同期前の控えから戻す =====
+    function restoreSyncBackup() {
+        let parsed = null;
+        try {
+            const raw = localStorage.getItem('ai_pocket_local_backup_before_sync');
+            parsed = raw ? JSON.parse(raw) : null;
+        } catch (e) { parsed = null; }
+        if (!parsed || !parsed.data) {
+            alert('同期前の控えはまだありません。');
+            return;
+        }
+        const when = parsed.savedAt ? new Date(parsed.savedAt) : null;
+        const whenText = when && !isNaN(when.getTime()) ? when.toLocaleString('ja-JP') : '日時不明';
+        if (!confirm('同期前の控え（' + whenText + ' に保存）から、今のデータを戻します。よろしいですか？')) return;
+        const d = parsed.data;
+        saveJSON(CARDS_KEY, Array.isArray(d.customCards) ? d.customCards : []);
+        saveJSON(BOOKMARKS_KEY, Array.isArray(d.bookmarks) ? d.bookmarks : []);
+        saveJSON(BATON_KEY, Array.isArray(d.batonTemplates) ? d.batonTemplates : []);
+        saveJSON(LAUNCHERS_KEY, Array.isArray(d.launchers) ? d.launchers : []);
+        editingCardId = null;
+        editingBookmarkId = null;
+        renderLaunchers();
+        renderCards();
+        renderBatonTemplates();
+        renderBookmarks();
+        alert('同期前の控えから戻しました！');
+    }
+    const restoreBackupBtn = document.getElementById('restore-backup-btn');
+    if (restoreBackupBtn) restoreBackupBtn.addEventListener('click', restoreSyncBackup);
+
+    // 最後に同期した日時の表示（保存されていたら）
+    (function showLastSyncLine() {
+        const line = document.getElementById('last-sync-line');
+        if (!line) return;
+        try {
+            const saved = localStorage.getItem('ai_pocket_last_sync_at');
+            if (saved) {
+                const d = new Date(saved);
+                if (!isNaN(d.getTime())) line.textContent = '最後に同期した日時：' + d.toLocaleString('ja-JP');
+            }
+        } catch (e) {}
+    })();
+
+    // 初期表示
+    renderLaunchers();
+    renderCards();
+    renderBatonTemplates();
+    renderBookmarks();
+</script>
+
+<script type="module">
+    // ===== アカウント（Firebase）— ログインすると端末どうしで同期 =====
+    // Firebaseプロジェクト「ai-pocket-hub-tokyo」（2026-11-23にりんさんが作成）
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+    import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, serverTimestamp, onSnapshot } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyCb21BXbBAbBZfEe67W2zbA_4Qb00t0ZhE",
+        authDomain: "ai-pocket-hub-tokyo.firebaseapp.com",
+        projectId: "ai-pocket-hub-tokyo",
+        storageBucket: "ai-pocket-hub-tokyo.firebasestorage.app",
+        messagingSenderId: "709878782499",
+        appId: "1:709878782499:web:345ef6536eb5de7bba6f96"
+    };
+
+    const statusEl = document.getElementById('auth-status');
+    const loginBtn = document.getElementById('login-btn');
+    const registerBtn = document.getElementById('register-btn');
+    const logoutBtn = document.getElementById('logout-btn');
+    const syncBtn = document.getElementById('sync-btn');
+    const resetPasswordBtn = document.getElementById('reset-password-btn');
+    const lastSyncLineEl = document.getElementById('last-sync-line');
+
+    let auth = null, db = null, currentUser = null;
+    let syncTimer = null, applyingCloud = false;
+    // クラウド側のデータの時刻（ミリ秒）。最後に読み込んだ／送った分を覚えておく
+    let lastKnownCloudMs = 0;
+    let unsubscribeSnapshot = null;
+
+    // この端末でデータが変わった時刻（classic側の saveJSON が記録するキーと同じ）
+    const LOCAL_UPDATED_KEY_M = 'ai_pocket_local_updated_at';
+    const LAST_SYNC_KEY = 'ai_pocket_last_sync_at';
+    function localChangedMs() {
+        const v = parseInt(localStorage.getItem(LOCAL_UPDATED_KEY_M) || '0', 10);
+        return isNaN(v) ? 0 : v;
+    }
+    function clearLocalChanged() {
+        try { localStorage.removeItem(LOCAL_UPDATED_KEY_M); } catch (e) {}
+    }
+    function cloudMs(data) {
+        if (data && data.updatedAt && typeof data.updatedAt.toMillis === 'function') {
+            try { return data.updatedAt.toMillis(); } catch (e) { return 0; }
+        }
+        return 0;
+    }
+    function markSyncedNow() {
+        const nowIso = new Date().toISOString();
+        try { localStorage.setItem(LAST_SYNC_KEY, nowIso); } catch (e) {}
+        if (lastSyncLineEl) lastSyncLineEl.textContent = '最後に同期した日時：' + new Date(nowIso).toLocaleString('ja-JP');
+    }
+
+    function setStatus(msg, kind) {
+        statusEl.textContent = msg;
+        statusEl.className = 'auth-status' + (kind ? ' ' + kind : '');
+    }
+    function friendlyError(e) {
+        const code = (e && e.code) || '';
+        if (code === 'auth/operation-not-allowed') return 'メール/パスワードのログインがまだ有効になっていません。Firebaseコンソールの「Authentication → ログイン方法」で「メール/パスワード」をオンにしてね。';
+        if (code === 'auth/email-already-in-use') return 'このメールアドレスはすでに登録されています。「ログイン」を押してね。';
+        if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') return 'メールアドレスかパスワードがちがいます。';
+        if (code === 'auth/weak-password') return 'パスワードは6文字以上にしてね。';
+        if (code === 'auth/invalid-email') return 'メールアドレスの形がおかしいよ。';
+        if (code === 'auth/network-request-failed') return 'ネットにつながっていないみたい。';
+        if (code === 'auth/too-many-requests') return '試す回数が多すぎました。少し待ってからもう一度ためしてね。';
+        if (code === 'permission-denied') return 'データベースのルールがまだ設定されていません。Firestoreのルールを確認してね。';
+        if (code === 'not-found' || code === 'failed-precondition') return 'Firestoreのデータベースがまだ作られていません。Firebaseコンソールで「Firestore Database」を作ってね。';
+        return (e && e.message) ? e.message : 'よく分からないエラーが出ました。';
+    }
+
+    // この端末のデータをまとめる
+    function collectLocal() {
+        return {
+            customCards: loadJSON(CARDS_KEY, []),
+            bookmarks: loadJSON(BOOKMARKS_KEY, []),
+            batonTemplates: loadJSON(BATON_KEY, []),
+            launchers: loadLaunchers()
+        };
+    }
+    function hasAnyData(d) {
+        if (!d) return false;
+        return (d.customCards && d.customCards.length) || (d.bookmarks && d.bookmarks.length) ||
+               (d.batonTemplates && d.batonTemplates.length) || (d.launchers && d.launchers.length);
+    }
+    // クラウドのデータをこの端末に入れる（空の項目も含めて上書きする。
+    // どちらを採用するかは呼び出し側で時刻を比べて決める。上書き前の控えが安全網）
+    function applyCloud(data) {
+        try {
+            localStorage.setItem('ai_pocket_local_backup_before_sync', JSON.stringify({ savedAt: new Date().toISOString(), data: collectLocal() }));
+        } catch (e) {}
+        applyingCloud = true;
+        try {
+            saveJSON(CARDS_KEY, Array.isArray(data.customCards) ? data.customCards : []);
+            saveJSON(BOOKMARKS_KEY, Array.isArray(data.bookmarks) ? data.bookmarks : []);
+            saveJSON(BATON_KEY, Array.isArray(data.batonTemplates) ? data.batonTemplates : []);
+            saveJSON(LAUNCHERS_KEY, Array.isArray(data.launchers) ? data.launchers : []);
+        } finally {
+            applyingCloud = false;
+        }
+        // クラウドを採用したので、この端末の変更済み印は消す
+        clearLocalChanged();
+        renderLaunchers(); renderCards(); renderBatonTemplates(); renderBookmarks();
+    }
+    async function uploadCloud(manual) {
+        if (!currentUser || !db) return;
+        try {
+            await setDoc(doc(db, 'users', currentUser.uid), Object.assign(collectLocal(), { updatedAt: serverTimestamp() }), { merge: true });
+            clearLocalChanged();
+            markSyncedNow();
+            if (manual) setStatus('☁ 同期しました（' + new Date().toLocaleTimeString('ja-JP') + '）。', 'ok');
+        } catch (e) {
+            setStatus('同期できませんでした：' + friendlyError(e) + '\nこの端末のデータはそのまま使えます。', 'err');
+        }
+    }
+    // 自分が送った内容かどうか（onSnapshotで自分の変更に反応しないため）
+    function sameAsLocal(data) {
+        const local = collectLocal();
+        const norm = d => JSON.stringify({
+            customCards: Array.isArray(d.customCards) ? d.customCards : [],
+            bookmarks: Array.isArray(d.bookmarks) ? d.bookmarks : [],
+            batonTemplates: Array.isArray(d.batonTemplates) ? d.batonTemplates : [],
+            launchers: Array.isArray(d.launchers) ? d.launchers : []
+        });
+        try { return norm(data) === norm(local); } catch (e) { return false; }
+    }
+    // 別の端末の変更をその場で受け取る
+    function startSnapshotWatch(user) {
+        if (unsubscribeSnapshot) { unsubscribeSnapshot(); unsubscribeSnapshot = null; }
+        unsubscribeSnapshot = onSnapshot(doc(db, 'users', user.uid), function (snap) {
+            if (!currentUser || applyingCloud) return;
+            if (!snap.exists()) return;
+            const data = snap.data();
+            const ms = cloudMs(data);
+            if (!ms || ms <= lastKnownCloudMs) return;
+            if (sameAsLocal(data)) {
+                // 自分が送った分の通知は、時刻だけ覚えて終わる
+                lastKnownCloudMs = ms;
+                markSyncedNow();
+                return;
+            }
+            const lMs = localChangedMs();
+            if (lMs && lMs > ms) {
+                // この端末の方が新しい変更を持っているので、送る方を優先する
+                uploadCloud(false);
+                return;
+            }
+            lastKnownCloudMs = ms;
+            applyCloud(data);
+            markSyncedNow();
+            setStatus('ログイン中：' + user.email + '\n別の端末の変更を読み込みました。', 'ok');
+        }, function (e) {
+            // 受け取りの失敗は静かに見守る（手動同期や再ログインで読み直せる）
+        });
+    }
+    // 今すぐ同期（双方向：クラウドが新しければ読み込み、そうでなければ送る）
+    async function manualSync() {
+        if (!currentUser || !db) return;
+        setStatus('同期しています…');
+        try {
+            const snap = await getDoc(doc(db, 'users', currentUser.uid));
+            const cMs = snap.exists() ? cloudMs(snap.data()) : 0;
+            const lMs = localChangedMs();
+            if (snap.exists() && hasAnyData(snap.data()) && cMs && cMs > lMs && cMs > lastKnownCloudMs) {
+                lastKnownCloudMs = cMs;
+                applyCloud(snap.data());
+                markSyncedNow();
+                setStatus('☁ クラウドの新しいデータを読み込みました（' + new Date().toLocaleTimeString('ja-JP') + '）。', 'ok');
+            } else if (snap.exists() && hasAnyData(snap.data()) && cMs && cMs > lMs && sameAsLocal(snap.data())) {
+                lastKnownCloudMs = cMs;
+                markSyncedNow();
+                setStatus('☁ すでに最新の状態です（' + new Date().toLocaleTimeString('ja-JP') + '）。', 'ok');
+            } else {
+                await uploadCloud(false);
+                setStatus('☁ この端末のデータをクラウドに保存しました（' + new Date().toLocaleTimeString('ja-JP') + '）。', 'ok');
+            }
+        } catch (e) {
+            setStatus('同期できませんでした：' + friendlyError(e) + '\nこの端末のデータはそのまま使えます。', 'err');
+        }
+    }
+    // 保存するたびに、少し待ってからクラウドへ送る
+    window.__scheduleCloudSync = function () {
+        if (applyingCloud || !currentUser || !db) return;
+        clearTimeout(syncTimer);
+        syncTimer = setTimeout(function () { uploadCloud(false); }, 1500);
+    };
+
+    async function handleUser(user) {
+        currentUser = user;
+        if (!user) {
+            if (unsubscribeSnapshot) { unsubscribeSnapshot(); unsubscribeSnapshot = null; }
+            lastKnownCloudMs = 0;
+            loginBtn.style.display = ''; registerBtn.style.display = '';
+            logoutBtn.style.display = 'none'; syncBtn.style.display = 'none';
+            setStatus('ログインしていません。この端末のデータで使っています。');
+            return;
+        }
+        loginBtn.style.display = 'none'; registerBtn.style.display = 'none';
+        logoutBtn.style.display = ''; syncBtn.style.display = '';
+        setStatus('ログイン中：' + user.email + '\nクラウドのデータを確認しています…');
+        try {
+            const snap = await getDoc(doc(db, 'users', user.uid));
+            if (snap.exists() && hasAnyData(snap.data())) {
+                const data = snap.data();
+                const cMs = cloudMs(data);
+                const lMs = localChangedMs();
+                if (lMs && lMs > cMs) {
+                    // この端末の変更の方が新しい（ログアウト中の変更など）→ 送る方を優先
+                    await uploadCloud(false);
+                    setStatus('ログイン中：' + user.email + '\nこの端末の新しいデータをクラウドに保存しました。', 'ok');
+                } else {
+                    // クラウドが新しい、または端末側に記録された変更がない → 読み込む
+                    lastKnownCloudMs = cMs;
+                    applyCloud(data);
+                    markSyncedNow();
+                    setStatus('ログイン中：' + user.email + '\nクラウドのデータを読み込みました。', 'ok');
+                }
+            } else {
+                await uploadCloud(false);
+                setStatus('ログイン中：' + user.email + '\nこの端末のデータをクラウドに保存しました。', 'ok');
+            }
+            startSnapshotWatch(user);
+        } catch (e) {
+            setStatus('クラウドの読み込みに失敗しました：' + friendlyError(e) + '\nこの端末のデータはそのまま使えます。', 'err');
+        }
+    }
+
+    function readForm() {
+        const email = document.getElementById('auth-email').value.trim();
+        const password = document.getElementById('auth-password').value;
+        if (!email || !password) { setStatus('メールアドレスとパスワードを入力してね。', 'err'); return null; }
+        return { email, password };
+    }
+    loginBtn.addEventListener('click', async function () {
+        const f = readForm(); if (!f) return;
+        setStatus('ログインしています…');
+        try { await signInWithEmailAndPassword(auth, f.email, f.password); }
+        catch (e) { setStatus('ログインできませんでした：' + friendlyError(e), 'err'); }
+    });
+    registerBtn.addEventListener('click', async function () {
+        const f = readForm(); if (!f) return;
+        setStatus('登録しています…');
+        try { await createUserWithEmailAndPassword(auth, f.email, f.password); }
+        catch (e) { setStatus('登録できませんでした：' + friendlyError(e), 'err'); }
+    });
+    logoutBtn.addEventListener('click', async function () {
+        try { await signOut(auth); } catch (e) { setStatus('ログアウトできませんでした：' + friendlyError(e), 'err'); }
+    });
+    syncBtn.addEventListener('click', function () { manualSync(); });
+    if (resetPasswordBtn) {
+        resetPasswordBtn.addEventListener('click', async function () {
+            const email = document.getElementById('auth-email').value.trim();
+            if (!email) { setStatus('メールアドレスを入力してから、「パスワードを忘れたとき」を押してね。', 'err'); return; }
+            setStatus('パスワード再設定のメールを送っています…');
+            try {
+                await sendPasswordResetEmail(auth, email);
+                setStatus('パスワード再設定のメールを送りました。メールを確認してね。', 'ok');
+            } catch (e) {
+                const code = (e && e.code) || '';
+                if (code === 'auth/user-not-found') setStatus('パスワードを再設定できませんでした：このメールアドレスは登録されていません。', 'err');
+                else setStatus('パスワードを再設定できませんでした：' + friendlyError(e), 'err');
+            }
+        });
+    }
+
+    try {
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+        onAuthStateChanged(auth, handleUser);
+        window.__firebaseReady = true;
+    } catch (e) {
+        setStatus('アカウント機能を読み込めませんでした（ネット未接続など）。この端末のデータはそのまま使えます。', 'err');
+    }
+</script>
+<script>
+    // アカウント機能の見張り役：Firebaseの読み込みに失敗していたら、無言にせず知らせる
+    setTimeout(function () {
+        if (window.__firebaseReady) return;
+        const statusEl = document.getElementById('auth-status');
+        if (statusEl) {
+            statusEl.textContent = 'アカウント機能を読み込めませんでした（ネットの接続を確認してね）。この端末のデータはそのまま使えます。';
+            statusEl.className = 'auth-status err';
+        }
+        const loginBtn = document.getElementById('login-btn');
+        const registerBtn = document.getElementById('register-btn');
+        const resetBtn = document.getElementById('reset-password-btn');
+        if (loginBtn) loginBtn.disabled = true;
+        if (registerBtn) registerBtn.disabled = true;
+        if (resetBtn) resetBtn.disabled = true;
+    }, 8000);
+</script>
+</body>
+</html>
