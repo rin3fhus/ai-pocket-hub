@@ -15,7 +15,35 @@
             --danger: #ef4444;
             --danger-hover: #dc2626;
             --border: #334155;
+            --input-bg: #0f172a;
+            color-scheme: dark;
         }
+        /* ライトテーマ（html[data-theme="light"] のときだけ変数を差し替える） */
+        html[data-theme="light"] {
+            --bg-color: #f1f5f9;
+            --card-bg: #ffffff;
+            --text-main: #0f172a;
+            --text-sub: #475569;
+            --accent: #2563eb;
+            --accent-hover: #1d4ed8;
+            --danger: #dc2626;
+            --danger-hover: #b91c1c;
+            --border: #cbd5e1;
+            --input-bg: #ffffff;
+            color-scheme: light;
+        }
+        html[data-theme="light"] .auth-status.ok { color: #16a34a; }
+        html[data-theme="light"] .auth-status.err { color: #dc2626; }
+        /* テーマ切り替えボタン */
+        .theme-switch { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+        .theme-switch .manage-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+        /* AIセット */
+        .sets-section { margin-bottom: 20px; }
+        .set-check { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 0.85rem; cursor: pointer; }
+        .set-check input { width: 18px; height: 18px; flex: none; }
+        /* カードのドラッグ並び替え */
+        .card[draggable="true"] { cursor: grab; }
+        .card.drag-over { border-color: var(--accent); }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
         body { background-color: var(--bg-color); color: var(--text-main); padding: 16px; display: flex; justify-content: center; padding-bottom: 70px; }
         .container { width: 100%; max-width: 480px; }
@@ -25,7 +53,7 @@
         /* アカウント（Firebaseで端末どうし同期） */
         .auth-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 16px; }
         .auth-card .card-title { margin-bottom: 4px; }
-        .auth-card input[type="email"], .auth-card input[type="password"], .auth-card input[type="text"] { width: 100%; background: #0f172a; color: #f8fafc; border: 1px solid var(--border); border-radius: 6px; padding: 8px; font-size: 0.85rem; margin-bottom: 8px; }
+        .auth-card input[type="email"], .auth-card input[type="password"], .auth-card input[type="text"] { width: 100%; background: var(--input-bg); color: var(--text-main); border: 1px solid var(--border); border-radius: 6px; padding: 8px; font-size: 0.85rem; margin-bottom: 8px; }
         .auth-sync-line { font-size: 0.75rem; color: var(--text-sub); margin-top: 4px; }
         .ai-btn-wrap[draggable="true"] { cursor: grab; }
         .ai-btn-wrap.drag-over .ai-btn { border-color: var(--accent); background: var(--border); }
@@ -61,7 +89,7 @@
         .bookmark-url { font-size: 0.75rem; color: var(--accent); word-break: break-all; margin-bottom: 8px; }
         .count-text { font-size: 0.8rem; color: var(--text-sub); margin-bottom: 8px; }
 
-        input[type="text"], textarea, select { width: 100%; background: #0f172a; color: #f8fafc; border: 1px solid var(--border); border-radius: 6px; padding: 8px; font-size: 0.85rem; margin-bottom: 8px; }
+        input[type="text"], textarea, select { width: 100%; background: var(--input-bg); color: var(--text-main); border: 1px solid var(--border); border-radius: 6px; padding: 8px; font-size: 0.85rem; margin-bottom: 8px; }
         input[type="text"]:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); }
 
         .btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -87,16 +115,37 @@
             .auth-card { padding: 14px; }
         }
     </style>
+    <script>
+        // テーマの初期適用（画面が一瞬ちがう色で光らないよう、表示前に決める）
+        (function () {
+            var t = 'dark';
+            try {
+                var mode = localStorage.getItem('ai_pocket_theme_mode') || 'dark';
+                if (mode === 'light') t = 'light';
+                else if (mode === 'auto') {
+                    t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
+                }
+            } catch (e) {}
+            document.documentElement.dataset.theme = t;
+        })();
+    </script>
 </head>
 <body>
 <div class="container">
     <h1>🎒 AI Pocket Hub</h1>
     <p class="subtitle">AIを行き来するあなたのバトンタッチポケット</p>
 
+    <!-- テーマ切り替え（この端末だけの設定。同期しない） -->
+    <div class="theme-switch">
+        <button class="manage-btn" type="button" data-theme-mode="dark" onclick="setThemeMode('dark')">🌙 ダーク</button>
+        <button class="manage-btn" type="button" data-theme-mode="light" onclick="setThemeMode('light')">☀️ ライト</button>
+        <button class="manage-btn" type="button" data-theme-mode="auto" onclick="setThemeMode('auto')">🖥️ 端末に合わせる</button>
+    </div>
+
     <!-- アカウント（Firebaseで端末どうし同期） -->
     <div class="auth-card" id="auth-card">
         <div class="card-title">👤 アカウント（端末どうしで同期）</div>
-        <div class="card-text">ログインすると、この端末のカード・しおり・バトンの指示・ランチャーの並びがクラウドに保存され、別の端末でも同じ内容が使えます。ログインしなくても、この端末だけでは今までどおり使えます。</div>
+        <div class="card-text">ログインすると、この端末のカード・しおり・バトンの指示・ランチャーの並び・AIセット・バトンの履歴がクラウドに保存され、別の端末でも同じ内容が使えます。ログインしなくても、この端末だけでは今までどおり使えます。</div>
         <input type="email" id="auth-email" placeholder="メールアドレス" autocomplete="email">
         <input type="password" id="auth-password" placeholder="パスワード（6文字以上）" autocomplete="current-password">
         <div class="btn-group" style="margin-bottom: 8px;">
@@ -112,7 +161,7 @@
         </div>
         <div class="auth-status" id="auth-status">ログインしていません。この端末のデータで使っています。</div>
         <div class="auth-sync-line" id="last-sync-line"></div>
-        <div class="card-text" style="margin-top: 8px; margin-bottom: 0;">☁ 同期のしくみ：ログイン中は、カード・しおり・バトンの指示・ランチャーを変更すると、自動でクラウドに送られます。クラウドのデータは、ログインしたときと、使っている間（別の端末で変更があったとき）に読み込まれます。「今すぐ同期」は、送る・読み込むの両方をその場で行います。</div>
+        <div class="card-text" style="margin-top: 8px; margin-bottom: 0;">☁ 同期のしくみ：ログイン中は、カード・しおり・バトンの指示・ランチャー・AIセット・バトンの履歴を変更すると、自動でクラウドに送られます。クラウドのデータは、ログインしたときと、使っている間（別の端末で変更があったとき）に読み込まれます。「今すぐ同期」は、送る・読み込むの両方をその場で行います。</div>
     </div>
 
     <!-- AIランチャー（JSで描画） -->
@@ -130,6 +179,26 @@
                 <button class="sub-btn" onclick="resetLaunchers()">最初の並びに戻す</button>
             </div>
             <div class="card-text" style="margin-top: 8px; margin-bottom: 0;">管理モードでは、ドラッグで並び替え、各ボタンの ✎ で名前とURLを直せて、✕ で消せるよ。</div>
+        </div>
+    </div>
+
+    <!-- AIセット（よく使うAIの組み合わせ＋前提カード1枚） -->
+    <div class="sets-section">
+        <div class="card-title" style="margin-bottom: 8px;">🧩 AIセット</div>
+        <div class="card-text">よく使うAIの組み合わせをセットとして保存できます。前提カードを1枚だけ一緒に登録できて、「全部開く」でまとめて開けます。</div>
+        <div id="set-list"></div>
+        <button class="manage-btn" type="button" onclick="openSetForm()">➕ セットを作る</button>
+        <div class="card add-box" id="set-form" style="display: none; margin-top: 10px;">
+            <div class="card-title" style="margin-bottom: 8px;" id="set-form-title">➕ セットを作る</div>
+            <input type="text" id="set-name" placeholder="セットの名前（例：調べものセット）">
+            <div class="card-text" style="margin-bottom: 4px;">使うAIを選んでね：</div>
+            <div id="set-launcher-list" style="margin-bottom: 8px;"></div>
+            <div class="card-text" style="margin-bottom: 4px;">一緒に使う前提カード（なくてもOK）：</div>
+            <select id="set-card-select"></select>
+            <div class="btn-group">
+                <button class="action-btn" type="button" onclick="saveSet()">保存する</button>
+                <button class="sub-btn" type="button" onclick="closeSetForm()">キャンセル</button>
+            </div>
         </div>
     </div>
 
@@ -151,13 +220,14 @@
         </div>
 
         <div class="count-text" id="card-count"></div>
+        <div class="card-text" style="margin-bottom: 8px;">カードはドラッグで並び替えできるよ（検索しているときは並び替えできないよ）。</div>
         <!-- カード一覧が表示される場所 -->
         <div id="card-list"></div>
 
         <!-- データのバックアップ -->
         <div class="card">
             <div class="card-title">💾 データのバックアップ</div>
-            <div class="card-text">自分で作ったカード・しおり・バトンの指示・ランチャーの並びを、ファイルに書き出して保存できます。ブラウザのデータを消す前に書き出しておくと安心です。</div>
+            <div class="card-text">自分で作ったカード・しおり・バトンの指示・ランチャーの並び・AIセット・バトンの履歴を、ファイルに書き出して保存できます。ブラウザのデータを消す前に書き出しておくと安心です。</div>
             <div class="btn-group">
                 <button class="action-btn" onclick="exportData()">書き出す</button>
                 <button class="sub-btn" onclick="document.getElementById('import-file').click()">読み込む</button>
@@ -183,6 +253,16 @@
             <div class="card-title" style="margin-bottom: 8px;">➕ バトンの指示を追加</div>
             <input type="text" id="new-baton-template" placeholder="例：以下の内容を英語に翻訳してください。">
             <button class="action-btn" style="width: 100%; padding: 8px;" onclick="addBatonTemplate()">この指示を追加する</button>
+        </div>
+        <div class="card">
+            <div class="card-title">🕘 バトンの履歴</div>
+            <div class="card-text">「選んだ指示と合体してコピー」した内容が、ここに自動で残ります（新しい順に最大100件）。</div>
+            <input type="text" id="baton-history-search" placeholder="🔍 履歴を検索（言葉）" oninput="renderBatonHistory()">
+            <div class="count-text" id="baton-history-count"></div>
+            <div id="baton-history-list"></div>
+            <div class="btn-group">
+                <button class="delete-btn" type="button" id="baton-history-clear-btn" onclick="clearBatonHistory()">履歴を全部消す</button>
+            </div>
         </div>
     </div>
 
@@ -213,6 +293,11 @@
     const BOOKMARKS_KEY = 'ai_pocket_bookmarks';
     const BATON_KEY = 'ai_pocket_baton_templates';
     const LAUNCHERS_KEY = 'ai_pocket_launchers';
+    const SETS_KEY = 'ai_pocket_launcher_sets';
+    const HISTORY_KEY = 'ai_pocket_baton_history';
+    const CARD_ORDER_KEY = 'ai_pocket_card_order';
+    // テーマはこの端末だけの設定（同期・書き出しには含めない）
+    const THEME_KEY = 'ai_pocket_theme_mode';
 
     function loadJSON(key, fallback) {
         try {
@@ -225,7 +310,7 @@
     }
     // この端末でデータが変わった時刻（クラウドとどちらが新しいか比べるため）
     const LOCAL_UPDATED_KEY = 'ai_pocket_local_updated_at';
-    const DATA_KEYS = ['ai_pocket_custom_cards', 'ai_pocket_bookmarks', 'ai_pocket_baton_templates', 'ai_pocket_launchers'];
+    const DATA_KEYS = ['ai_pocket_custom_cards', 'ai_pocket_bookmarks', 'ai_pocket_baton_templates', 'ai_pocket_launchers', 'ai_pocket_launcher_sets', 'ai_pocket_baton_history', 'ai_pocket_card_order'];
     function saveJSON(key, value) {
         localStorage.setItem(key, JSON.stringify(value));
         if (DATA_KEYS.indexOf(key) !== -1) {
@@ -238,6 +323,35 @@
         return String(str).replace(/[&<>'"]/g, tag => ({
             '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
         }[tag]));
+    }
+
+    // ===== テーマ（ダーク／ライト／端末に合わせる） =====
+    function getThemeMode() {
+        try {
+            const m = localStorage.getItem(THEME_KEY);
+            return (m === 'light' || m === 'auto') ? m : 'dark';
+        } catch (e) { return 'dark'; }
+    }
+    function applyTheme() {
+        const mode = getThemeMode();
+        let t = mode;
+        if (mode === 'auto') {
+            t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
+        }
+        document.documentElement.dataset.theme = t;
+        document.querySelectorAll('[data-theme-mode]').forEach(btn => {
+            btn.classList.toggle('active', btn.getAttribute('data-theme-mode') === mode);
+        });
+    }
+    function setThemeMode(mode) {
+        try { localStorage.setItem(THEME_KEY, mode); } catch (e) {}
+        applyTheme();
+    }
+    if (window.matchMedia) {
+        const themeMq = window.matchMedia('(prefers-color-scheme: light)');
+        const onThemeMqChange = () => { if (getThemeMode() === 'auto') applyTheme(); };
+        if (themeMq.addEventListener) themeMq.addEventListener('change', onThemeMqChange);
+        else if (themeMq.addListener) themeMq.addListener(onThemeMqChange);
     }
 
     // ===== AIランチャー =====
@@ -395,6 +509,174 @@
         renderLaunchers();
     }
 
+    // ===== AIセット（よく使うAIの組み合わせ＋前提カード1枚） =====
+    let editingSetId = null;
+
+    function loadSets() {
+        return loadJSON(SETS_KEY, []);
+    }
+
+    function renderSets() {
+        const list = document.getElementById('set-list');
+        if (!list) return;
+        const sets = loadSets();
+        list.innerHTML = '';
+        if (sets.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'card-text';
+            empty.textContent = 'まだセットがないよ。「セットを作る」から作ってね。';
+            list.appendChild(empty);
+            return;
+        }
+        sets.forEach(set => {
+            const cardEl = document.createElement('div');
+            cardEl.className = 'card';
+            const members = (set.launcherNames && set.launcherNames.length)
+                ? set.launcherNames.map(escapeHTML).join(' ・ ')
+                : '（AIが選ばれていません）';
+            const cardLine = set.cardText
+                ? '<div class="card-text">📇 カード：' + escapeHTML(set.cardTitle || '（タイトルなし）') + '</div>'
+                : '';
+            cardEl.innerHTML = `
+                <div class="card-header"><div class="card-title">🧩 ${escapeHTML(set.name)}</div></div>
+                <div class="card-text">${members}</div>
+                ${cardLine}
+                <div class="btn-group">
+                    <button class="action-btn">全部開く</button>
+                    ${set.cardText ? '<button class="sub-btn copy-card-btn">カードをコピー</button>' : ''}
+                    <button class="sub-btn edit-btn">編集</button>
+                    <button class="delete-btn">削除</button>
+                </div>
+            `;
+            cardEl.querySelector('.action-btn').onclick = () => openAllInSet(set.id);
+            const copyBtn = cardEl.querySelector('.copy-card-btn');
+            if (copyBtn) copyBtn.onclick = () => copyText(set.cardText, 'セットのカードをコピーしました！');
+            cardEl.querySelector('.edit-btn').onclick = () => openSetForm(set.id);
+            cardEl.querySelector('.delete-btn').onclick = () => deleteSet(set.id);
+            list.appendChild(cardEl);
+        });
+    }
+
+    function openAllInSet(id) {
+        const set = loadSets().find(s => s.id === id);
+        if (!set) return;
+        const launchers = loadLaunchers();
+        const missing = [];
+        let opened = 0;
+        (set.launcherNames || []).forEach(name => {
+            const found = launchers.find(l => l.name === name);
+            if (found) {
+                window.open(found.url, '_blank', 'noopener');
+                opened++;
+            } else {
+                missing.push(name);
+            }
+        });
+        if (missing.length) {
+            alert('次のAIはランチャーに見つからなかったので開けませんでした：' + missing.join('、') + '\n（ランチャーから消えているか、名前が変わっているみたい）');
+        } else if (opened === 0) {
+            alert('このセットにはAIが選ばれていません。「編集」から選んでね。');
+        }
+    }
+
+    function openSetForm(id) {
+        editingSetId = id || null;
+        const set = id ? loadSets().find(s => s.id === id) : null;
+        document.getElementById('set-form-title').textContent = set ? '✏️ セットを編集' : '➕ セットを作る';
+        document.getElementById('set-name').value = set ? set.name : '';
+        // AIのチェックボックス一覧
+        const listEl = document.getElementById('set-launcher-list');
+        listEl.innerHTML = '';
+        loadLaunchers().forEach(l => {
+            const label = document.createElement('label');
+            label.className = 'set-check';
+            const chk = document.createElement('input');
+            chk.type = 'checkbox';
+            chk.className = 'set-launcher-chk';
+            chk.value = l.name;
+            chk.checked = !!(set && set.launcherNames && set.launcherNames.indexOf(l.name) !== -1);
+            label.appendChild(chk);
+            label.appendChild(document.createTextNode(l.name));
+            listEl.appendChild(label);
+        });
+        // カードの選択肢（前提カード全部＋「カードなし」）
+        const select = document.getElementById('set-card-select');
+        select.innerHTML = '';
+        const noneOpt = document.createElement('option');
+        noneOpt.value = '';
+        noneOpt.textContent = 'カードなし';
+        select.appendChild(noneOpt);
+        loadCards().forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c.id;
+            opt.textContent = c.title;
+            select.appendChild(opt);
+        });
+        if (set && set.cardId) {
+            if (![...select.options].some(o => o.value === set.cardId)) {
+                // セットに登録したカードがもう無い場合は、保存時の内容で選択肢を足す
+                const opt = document.createElement('option');
+                opt.value = set.cardId;
+                opt.textContent = (set.cardTitle || '（タイトルなし）') + '（保存時の内容）';
+                select.appendChild(opt);
+            }
+            select.value = set.cardId;
+        }
+        document.getElementById('set-form').style.display = 'block';
+    }
+
+    function closeSetForm() {
+        editingSetId = null;
+        document.getElementById('set-form').style.display = 'none';
+    }
+
+    function saveSet() {
+        const name = document.getElementById('set-name').value.trim();
+        if (!name) {
+            alert('セットの名前を入力してください！');
+            return;
+        }
+        const launcherNames = [...document.querySelectorAll('.set-launcher-chk:checked')].map(chk => chk.value);
+        const cardSelectVal = document.getElementById('set-card-select').value;
+        let cardId = null, cardTitle = null, cardText = null;
+        if (cardSelectVal) {
+            const card = loadCards().find(c => c.id === cardSelectVal);
+            if (card) {
+                // 保存した時点のカード内容を控える（あとでカードを直してもセット側はこの内容を使う）
+                cardId = card.id; cardTitle = card.title; cardText = card.prompt;
+            } else if (editingSetId) {
+                const old = loadSets().find(s => s.id === editingSetId);
+                if (old && old.cardId === cardSelectVal) {
+                    cardId = old.cardId; cardTitle = old.cardTitle; cardText = old.cardText;
+                }
+            }
+        }
+        const sets = loadSets();
+        if (editingSetId) {
+            const target = sets.find(s => s.id === editingSetId);
+            if (target) {
+                target.name = name;
+                target.launcherNames = launcherNames;
+                target.cardId = cardId; target.cardTitle = cardTitle; target.cardText = cardText;
+            }
+        } else {
+            sets.push({ id: 'set-' + Date.now(), name: name, launcherNames: launcherNames, cardId: cardId, cardTitle: cardTitle, cardText: cardText });
+        }
+        saveJSON(SETS_KEY, sets);
+        closeSetForm();
+        renderSets();
+        alert('セットを保存しました！');
+    }
+
+    function deleteSet(id) {
+        const set = loadSets().find(s => s.id === id);
+        if (!set) return;
+        if (!confirm('セット「' + set.name + '」を削除してもよろしいですか？')) return;
+        saveJSON(SETS_KEY, loadSets().filter(s => s.id !== id));
+        if (editingSetId === id) closeSetForm();
+        renderSets();
+    }
+
     // ===== 前提カード =====
     const defaultCards = [
         {
@@ -421,8 +703,22 @@
     function loadCustomCards() {
         return loadJSON(CARDS_KEY, []);
     }
+    function loadCardOrder() {
+        return loadJSON(CARD_ORDER_KEY, []);
+    }
     function loadCards() {
-        return [...loadCustomCards(), ...defaultCards];
+        const all = [...loadCustomCards(), ...defaultCards];
+        const order = loadCardOrder();
+        if (!order.length) return all;
+        const byId = {};
+        all.forEach(c => { byId[c.id] = c; });
+        const ordered = [];
+        order.forEach(id => {
+            if (byId[id]) { ordered.push(byId[id]); delete byId[id]; }
+        });
+        // 並びリストにないカード（新しく増えたカードなど）は後ろに付ける
+        all.forEach(c => { if (byId[c.id]) ordered.push(c); });
+        return ordered;
     }
 
     function renderCards() {
@@ -488,6 +784,34 @@
                 cardEl.querySelector('.delete-btn').onclick = () => deleteCustomCard(card.id);
             } else {
                 cardEl.querySelector('.dup-btn').onclick = () => duplicateCard(card.id);
+            }
+
+            // 検索していないときだけ、ドラッグで並び替えできる（ランチャーと同じ方式）
+            if (!keyword) {
+                cardEl.draggable = true;
+                cardEl.addEventListener('dragstart', e => {
+                    e.dataTransfer.setData('text/plain', card.id);
+                    e.dataTransfer.effectAllowed = 'move';
+                });
+                cardEl.addEventListener('dragover', e => {
+                    e.preventDefault();
+                    cardEl.classList.add('drag-over');
+                });
+                cardEl.addEventListener('dragleave', () => cardEl.classList.remove('drag-over'));
+                cardEl.addEventListener('drop', e => {
+                    e.preventDefault();
+                    cardEl.classList.remove('drag-over');
+                    const fromId = e.dataTransfer.getData('text/plain');
+                    if (!fromId || fromId === card.id) return;
+                    const ids = loadCards().map(c => c.id);
+                    const from = ids.indexOf(fromId);
+                    const to = ids.indexOf(card.id);
+                    if (from === -1 || to === -1) return;
+                    const moved = ids.splice(from, 1)[0];
+                    ids.splice(to, 0, moved);
+                    saveJSON(CARD_ORDER_KEY, ids);
+                    renderCards();
+                });
             }
 
             cardList.appendChild(cardEl);
@@ -648,14 +972,106 @@
         renderBatonTemplates();
     }
 
-    function copyBaton() {
+    async function copyBaton() {
         const val = document.getElementById('baton-input').value;
         if (!val.trim()) {
             alert('前のAIの回答やメモを貼り付けてください！');
             return;
         }
-        const text = getSelectedBatonText() + '\n\n' + val;
-        copyText(text, 'バトンパス用の文章をコピーしました！');
+        const templateText = getSelectedBatonText();
+        const text = templateText + '\n\n' + val;
+        try {
+            await copyTextToClipboard(text);
+            // コピーできたら履歴に残す
+            addBatonHistory(templateText, text);
+            alert('バトンパス用の文章をコピーしました！');
+        } catch (e) {
+            alert('コピーできませんでした。文字を選んで手でコピーしてね。');
+        }
+    }
+
+    // ===== バトンの履歴（コピーした内容を新しい順に最大100件） =====
+    function loadBatonHistory() {
+        return loadJSON(HISTORY_KEY, []);
+    }
+
+    function addBatonHistory(templateText, text) {
+        const history = loadBatonHistory();
+        history.unshift({ at: new Date().toISOString(), template: templateText, text: text });
+        saveJSON(HISTORY_KEY, history.slice(0, 100));
+        renderBatonHistory();
+    }
+
+    function renderBatonHistory() {
+        const list = document.getElementById('baton-history-list');
+        if (!list) return;
+        const all = loadBatonHistory();
+        const searchEl = document.getElementById('baton-history-search');
+        const keyword = searchEl ? searchEl.value.trim().toLowerCase() : '';
+        const countEl = document.getElementById('baton-history-count');
+        const clearBtn = document.getElementById('baton-history-clear-btn');
+        // 検索に当たったものだけ、元の並びの番号つきで取り出す
+        const matched = [];
+        all.forEach((entry, index) => {
+            if (keyword && ((entry.template || '') + '\n' + (entry.text || '')).toLowerCase().indexOf(keyword) === -1) return;
+            matched.push({ entry: entry, index: index });
+        });
+        if (countEl) {
+            countEl.textContent = all.length === 0 ? '' : (keyword
+                ? matched.length + '件 / 全' + all.length + '件'
+                : '全' + all.length + '件');
+        }
+        if (clearBtn) clearBtn.style.display = all.length ? '' : 'none';
+        list.innerHTML = '';
+        if (matched.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'card-text';
+            empty.style.marginBottom = '8px';
+            empty.textContent = all.length === 0
+                ? 'まだ履歴がないよ。バトンをコピーすると、ここに残るよ。'
+                : '見つからなかったよ。別の言葉で探してみてね。';
+            list.appendChild(empty);
+            return;
+        }
+        matched.forEach(({ entry, index }) => {
+            const itemEl = document.createElement('div');
+            itemEl.style.borderTop = '1px solid var(--border)';
+            itemEl.style.paddingTop = '8px';
+            itemEl.style.marginTop = '8px';
+            const when = entry.at ? new Date(entry.at) : null;
+            const whenText = when && !isNaN(when.getTime()) ? when.toLocaleString('ja-JP') : '日時不明';
+            const templateShort = (entry.template || '').length > 60
+                ? (entry.template || '').slice(0, 60) + '…'
+                : (entry.template || '');
+            itemEl.innerHTML = `
+                <div class="count-text" style="margin-bottom: 4px;">${escapeHTML(whenText)}</div>
+                <div class="card-text" style="margin-bottom: 4px;">指示：${escapeHTML(templateShort)}</div>
+                <div class="card-text">${escapeHTML(entry.text || '')}</div>
+                <div class="btn-group">
+                    <button class="sub-btn copy-btn">コピー</button>
+                    <button class="delete-btn">削除</button>
+                </div>
+            `;
+            itemEl.querySelector('.copy-btn').onclick = () => copyText(entry.text || '');
+            itemEl.querySelector('.delete-btn').onclick = () => deleteBatonHistory(index);
+            list.appendChild(itemEl);
+        });
+    }
+
+    function deleteBatonHistory(index) {
+        const history = loadBatonHistory();
+        if (index < 0 || index >= history.length) return;
+        if (!confirm('この履歴を削除してもよろしいですか？')) return;
+        history.splice(index, 1);
+        saveJSON(HISTORY_KEY, history);
+        renderBatonHistory();
+    }
+
+    function clearBatonHistory() {
+        if (!loadBatonHistory().length) return;
+        if (!confirm('バトンの履歴を全部消してもよろしいですか？')) return;
+        saveJSON(HISTORY_KEY, []);
+        renderBatonHistory();
     }
 
     // ===== スレッドしおり =====
@@ -786,7 +1202,10 @@
             customCards: loadCustomCards(),
             bookmarks: loadBookmarks(),
             batonTemplates: loadBatonTemplates(),
-            launchers: loadLaunchers()
+            launchers: loadLaunchers(),
+            launcherSets: loadSets(),
+            batonHistory: loadBatonHistory(),
+            cardOrder: loadCardOrder()
         };
         const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
@@ -808,17 +1227,22 @@
                 const data = JSON.parse(reader.result);
                 if (!data || typeof data !== 'object') throw new Error('invalid');
                 const countOf = v => Array.isArray(v) ? v.length : 0;
-                const countsText = 'カード' + countOf(data.customCards) + '件・しおり' + countOf(data.bookmarks) + '件・バトンの指示' + countOf(data.batonTemplates) + '件・ランチャー' + countOf(data.launchers) + '件';
-                if (!confirm('今のデータ（カード・しおり・バトンの指示・ランチャー）を、読み込んだファイルの内容で置き換えます。\n読み込む内容：' + countsText + '\nよろしいですか？')) return;
+                const countsText = 'カード' + countOf(data.customCards) + '件・しおり' + countOf(data.bookmarks) + '件・バトンの指示' + countOf(data.batonTemplates) + '件・ランチャー' + countOf(data.launchers) + '件・セット' + countOf(data.launcherSets) + '件・履歴' + countOf(data.batonHistory) + '件';
+                if (!confirm('今のデータ（カード・しおり・バトンの指示・ランチャー・セット・履歴）を、読み込んだファイルの内容で置き換えます。\n読み込む内容：' + countsText + '\nよろしいですか？')) return;
                 if (Array.isArray(data.customCards)) saveJSON(CARDS_KEY, data.customCards);
                 if (Array.isArray(data.bookmarks)) saveJSON(BOOKMARKS_KEY, data.bookmarks);
                 if (Array.isArray(data.batonTemplates)) saveJSON(BATON_KEY, data.batonTemplates);
                 if (Array.isArray(data.launchers)) saveJSON(LAUNCHERS_KEY, data.launchers);
+                if (Array.isArray(data.launcherSets)) saveJSON(SETS_KEY, data.launcherSets);
+                if (Array.isArray(data.batonHistory)) saveJSON(HISTORY_KEY, data.batonHistory);
+                if (Array.isArray(data.cardOrder)) saveJSON(CARD_ORDER_KEY, data.cardOrder);
                 editingCardId = null;
                 editingBookmarkId = null;
                 renderLaunchers();
+                renderSets();
                 renderCards();
                 renderBatonTemplates();
+                renderBatonHistory();
                 renderBookmarks();
                 alert('読み込みました！');
             } catch (e) {
@@ -919,11 +1343,16 @@
         saveJSON(BOOKMARKS_KEY, Array.isArray(d.bookmarks) ? d.bookmarks : []);
         saveJSON(BATON_KEY, Array.isArray(d.batonTemplates) ? d.batonTemplates : []);
         saveJSON(LAUNCHERS_KEY, Array.isArray(d.launchers) ? d.launchers : []);
+        saveJSON(SETS_KEY, Array.isArray(d.launcherSets) ? d.launcherSets : []);
+        saveJSON(HISTORY_KEY, Array.isArray(d.batonHistory) ? d.batonHistory : []);
+        saveJSON(CARD_ORDER_KEY, Array.isArray(d.cardOrder) ? d.cardOrder : []);
         editingCardId = null;
         editingBookmarkId = null;
         renderLaunchers();
+        renderSets();
         renderCards();
         renderBatonTemplates();
+        renderBatonHistory();
         renderBookmarks();
         alert('同期前の控えから戻しました！');
     }
@@ -944,9 +1373,12 @@
     })();
 
     // 初期表示
+    applyTheme();
     renderLaunchers();
+    renderSets();
     renderCards();
     renderBatonTemplates();
+    renderBatonHistory();
     renderBookmarks();
 </script>
 
@@ -1026,13 +1458,18 @@
             customCards: loadJSON(CARDS_KEY, []),
             bookmarks: loadJSON(BOOKMARKS_KEY, []),
             batonTemplates: loadJSON(BATON_KEY, []),
-            launchers: loadLaunchers()
+            launchers: loadLaunchers(),
+            launcherSets: loadJSON(SETS_KEY, []),
+            batonHistory: loadJSON(HISTORY_KEY, []),
+            cardOrder: loadJSON(CARD_ORDER_KEY, [])
         };
     }
     function hasAnyData(d) {
         if (!d) return false;
         return (d.customCards && d.customCards.length) || (d.bookmarks && d.bookmarks.length) ||
-               (d.batonTemplates && d.batonTemplates.length) || (d.launchers && d.launchers.length);
+               (d.batonTemplates && d.batonTemplates.length) || (d.launchers && d.launchers.length) ||
+               (d.launcherSets && d.launcherSets.length) || (d.batonHistory && d.batonHistory.length) ||
+               (d.cardOrder && d.cardOrder.length);
     }
     // クラウドのデータをこの端末に入れる（空の項目も含めて上書きする。
     // どちらを採用するかは呼び出し側で時刻を比べて決める。上書き前の控えが安全網）
@@ -1046,12 +1483,15 @@
             saveJSON(BOOKMARKS_KEY, Array.isArray(data.bookmarks) ? data.bookmarks : []);
             saveJSON(BATON_KEY, Array.isArray(data.batonTemplates) ? data.batonTemplates : []);
             saveJSON(LAUNCHERS_KEY, Array.isArray(data.launchers) ? data.launchers : []);
+            saveJSON(SETS_KEY, Array.isArray(data.launcherSets) ? data.launcherSets : []);
+            saveJSON(HISTORY_KEY, Array.isArray(data.batonHistory) ? data.batonHistory : []);
+            saveJSON(CARD_ORDER_KEY, Array.isArray(data.cardOrder) ? data.cardOrder : []);
         } finally {
             applyingCloud = false;
         }
         // クラウドを採用したので、この端末の変更済み印は消す
         clearLocalChanged();
-        renderLaunchers(); renderCards(); renderBatonTemplates(); renderBookmarks();
+        renderLaunchers(); renderSets(); renderCards(); renderBatonTemplates(); renderBatonHistory(); renderBookmarks();
     }
     async function uploadCloud(manual) {
         if (!currentUser || !db) return;
@@ -1071,7 +1511,10 @@
             customCards: Array.isArray(d.customCards) ? d.customCards : [],
             bookmarks: Array.isArray(d.bookmarks) ? d.bookmarks : [],
             batonTemplates: Array.isArray(d.batonTemplates) ? d.batonTemplates : [],
-            launchers: Array.isArray(d.launchers) ? d.launchers : []
+            launchers: Array.isArray(d.launchers) ? d.launchers : [],
+            launcherSets: Array.isArray(d.launcherSets) ? d.launcherSets : [],
+            batonHistory: Array.isArray(d.batonHistory) ? d.batonHistory : [],
+            cardOrder: Array.isArray(d.cardOrder) ? d.cardOrder : []
         });
         try { return norm(data) === norm(local); } catch (e) { return false; }
     }
