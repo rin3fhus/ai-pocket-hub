@@ -386,7 +386,7 @@
             const wrap = document.createElement('div');
             wrap.className = 'ai-btn-wrap';
             const a = document.createElement('a');
-            a.href = item.url;
+            a.href = isSafeUrl(item.url) ? item.url : '#';
             a.target = '_blank';
             a.rel = 'noopener noreferrer';
             a.className = 'ai-btn';
@@ -456,6 +456,11 @@
         const trimmed = url.trim();
         if (trimmed && !/^https?:\/\//i.test(trimmed)) return 'https://' + trimmed;
         return trimmed;
+    }
+
+    // http/https以外のURL（javascript:など）は開かない
+    function isSafeUrl(url) {
+        return /^https?:\/\//i.test(String(url || '').trim());
     }
 
     function addLauncher() {
@@ -564,7 +569,7 @@
         let opened = 0;
         (set.launcherNames || []).forEach(name => {
             const found = launchers.find(l => l.name === name);
-            if (found) {
+            if (found && isSafeUrl(found.url)) {
                 window.open(found.url, '_blank', 'noopener');
                 opened++;
             } else {
@@ -1154,7 +1159,7 @@
                 <div class="bookmark-url">${escapeHTML(bm.url)}</div>
                 ${bm.memo ? `<div class="card-text">${escapeHTML(bm.memo)}</div>` : ''}
                 <div class="btn-group">
-                    <a class="action-btn-link" href="${escapeHTML(bm.url)}" target="_blank" rel="noopener noreferrer">開く</a>
+                    <a class="action-btn-link" href="${isSafeUrl(bm.url) ? escapeHTML(bm.url) : '#'}" target="_blank" rel="noopener noreferrer">開く</a>
                     <button class="sub-btn edit-btn">編集</button>
                     <button class="delete-btn">削除</button>
                 </div>
@@ -1228,6 +1233,18 @@
                 const countOf = v => Array.isArray(v) ? v.length : 0;
                 const countsText = 'カード' + countOf(data.customCards) + '件・しおり' + countOf(data.bookmarks) + '件・バトンの指示' + countOf(data.batonTemplates) + '件・ランチャー' + countOf(data.launchers) + '件・セット' + countOf(data.launcherSets) + '件・履歴' + countOf(data.batonHistory) + '件';
                 if (!confirm('今のデータ（カード・しおり・バトンの指示・ランチャー・セット・履歴）を、読み込んだファイルの内容で置き換えます。\n読み込む内容：' + countsText + '\nよろしいですか？')) return;
+                // http/https以外のURLを持つランチャー・しおりは取り除く
+                let removedUnsafe = 0;
+                if (Array.isArray(data.launchers)) {
+                    const before = data.launchers.length;
+                    data.launchers = data.launchers.filter(l => l && isSafeUrl(l.url));
+                    removedUnsafe += before - data.launchers.length;
+                }
+                if (Array.isArray(data.bookmarks)) {
+                    const before = data.bookmarks.length;
+                    data.bookmarks = data.bookmarks.filter(b => b && isSafeUrl(b.url));
+                    removedUnsafe += before - data.bookmarks.length;
+                }
                 if (Array.isArray(data.customCards)) saveJSON(CARDS_KEY, data.customCards);
                 if (Array.isArray(data.bookmarks)) saveJSON(BOOKMARKS_KEY, data.bookmarks);
                 if (Array.isArray(data.batonTemplates)) saveJSON(BATON_KEY, data.batonTemplates);
@@ -1243,7 +1260,7 @@
                 renderBatonTemplates();
                 renderBatonHistory();
                 renderBookmarks();
-                alert('読み込みました！');
+                alert('読み込みました！' + (removedUnsafe ? '\n（http/https以外のURLだった' + removedUnsafe + '件は取り除きました）' : ''));
             } catch (e) {
                 alert('読み込めませんでした。バックアップのファイルか確認してください。');
             }
@@ -1383,7 +1400,7 @@
 
 <script type="module">
     // ===== アカウント（Firebase）— ログインすると端末どうしで同期 =====
-    // Firebaseプロジェクト「ai-pocket-hub-tokyo」（2026-11-23にりんさんが作成）
+    // Firebaseプロジェクト「ai-pocket-hub-tokyo」（2026-11-23に作成）
     import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
     import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
     import { getFirestore, doc, getDoc, setDoc, serverTimestamp, onSnapshot } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
